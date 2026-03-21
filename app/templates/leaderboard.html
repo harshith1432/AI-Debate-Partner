@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard — DebateAI{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:48px;padding-bottom:80px">
+    <div class="section-header">
+        <div class="section-badge">🏆 Global</div>
+        <h1 class="section-title">Leaderboard</h1>
+        <p class="section-subtitle">Top debaters ranked by total score, win rate, and streak.</p>
+    </div>
+
+    <!-- My Rank Card -->
+    <div class="my-rank-card" id="myRankCard" style="display:none">
+        <span class="my-rank-label">Your Rank</span>
+        <span class="my-rank-num" id="myRankNum">#—</span>
+        <div class="my-rank-divider"></div>
+        <span id="myRankScore">Score: —</span>
+    </div>
+
+    <!-- Top 3 Podium -->
+    <div class="podium" id="podium"></div>
+
+    <!-- Full Table -->
+    <div class="card" style="margin-top:32px">
+        <div class="table-wrap">
+            <table id="leaderboardTable">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Debater</th>
+                        <th>Total Score</th>
+                        <th>Debates</th>
+                        <th>Wins</th>
+                        <th>Win Rate</th>
+                        <th>🔥 Streak</th>
+                    </tr>
+                </thead>
+                <tbody id="leaderboardBody">
+                    <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted)">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.my-rank-card { display: flex; align-items: center; gap: 20px; background: linear-gradient(135deg, rgba(108,99,255,0.15), rgba(167,139,250,0.1)); border: 1px solid rgba(108,99,255,0.3); border-radius: var(--radius-lg); padding: 20px 28px; margin-bottom: 32px; }
+.my-rank-label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.my-rank-num { font-size: 2rem; font-weight: 900; font-family: var(--font-brand); color: var(--accent-2); }
+.my-rank-divider { width: 1px; height: 32px; background: var(--border); }
+.podium { display: flex; justify-content: center; align-items: flex-end; gap: 16px; margin-bottom: 8px; }
+.podium-card { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.podium-avatar { font-size: 2rem; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.4rem; color: #fff; }
+.podium-pillar { width: 90px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border-radius: 8px 8px 0 0; padding: 12px 8px; }
+.p1 .podium-pillar { height: 130px; background: linear-gradient(180deg,rgba(250,204,21,0.4),rgba(250,204,21,0.15)); border: 1px solid rgba(250,204,21,0.4); }
+.p2 .podium-pillar { height: 100px; background: linear-gradient(180deg,rgba(148,163,184,0.3),rgba(148,163,184,0.1)); border: 1px solid rgba(148,163,184,0.3); }
+.p3 .podium-pillar { height: 76px; background: linear-gradient(180deg,rgba(180,83,9,0.3),rgba(180,83,9,0.1)); border: 1px solid rgba(180,83,9,0.3); }
+.podium-rank { font-size: 1.4rem; }
+.podium-name { font-size: 0.75rem; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; max-width: 80px; text-overflow: ellipsis; }
+.podium-score { font-size: 0.7rem; color: var(--text-muted); }
+.rank-medal { }
+.user-highlight { background: rgba(108,99,255,0.1) !important; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const token = localStorage.getItem('debate_token');
+const user = (() => { try { return JSON.parse(localStorage.getItem('debate_user')); } catch(e) { return null; } })();
+
+async function loadLeaderboard() {
+    try {
+        const [lbRes, myRes] = await Promise.all([
+            fetch('/api/leaderboard/'),
+            token ? fetch('/api/leaderboard/me', { headers: { 'Authorization': `Bearer ${token}` } }) : Promise.resolve(null)
+        ]);
+        const lb = await lbRes.json();
+        const entries = lb.leaderboard || [];
+
+        if (myRes) {
+            const myData = await myRes.json();
+            if (myData.rank) {
+                document.getElementById('myRankCard').style.display = 'flex';
+                document.getElementById('myRankNum').textContent = '#' + myData.rank;
+                document.getElementById('myRankScore').textContent = `Score: ${myData.total_score} | Win Rate: ${myData.win_rate}%`;
+            }
+        }
+
+        // Podium (top 3)
+        renderPodium(entries.slice(0, 3));
+
+        // Table
+        const tbody = document.getElementById('leaderboardBody');
+        const medals = ['🥇','🥈','🥉'];
+        tbody.innerHTML = entries.map((e, i) => {
+            const isMe = user && e.user_id == user.id;
+            return `<tr class="${isMe ? 'user-highlight' : ''}">
+                <td><strong>${medals[i] || ('#' + e.rank)}</strong></td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:0.85rem">${(e.user_name||'?')[0].toUpperCase()}</div>
+                        <span style="font-weight:600">${e.user_name || 'Unknown'} ${isMe ? '<span class="badge badge-accent">You</span>' : ''}</span>
+                    </div>
+                </td>
+                <td><strong>${e.total_score}</strong></td>
+                <td>${e.total_debates}</td>
+                <td class="text-green">${e.wins}</td>
+                <td><span class="badge badge-${e.win_rate >= 60 ? 'green' : 'orange'}">${e.win_rate}%</span></td>
+                <td>${e.streak > 0 ? '🔥 ' + e.streak : '—'}</td>
+            </tr>`;
+        }).join('') || '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted)">No debates completed yet. Be the first!</td></tr>';
+    } catch(e) {
+        console.error(e);
+    }
+}
+
+function renderPodium(top3) {
+    const podium = document.getElementById('podium');
+    if (!top3.length) { podium.style.display = 'none'; return; }
+    const order = [top3[1], top3[0], top3[2]].filter(Boolean); // 2nd, 1st, 3rd
+    const classes = ['p2','p1','p3'];
+    const ranks = ['🥈','🥇','🥉'];
+    podium.innerHTML = order.map((e, i) => {
+        const cls = classes[i];
+        const rank = ranks[i];
+        return `<div class="podium-card ${cls}">
+            <div class="podium-avatar" style="background:linear-gradient(135deg,var(--accent),var(--accent-2))">${(e.user_name||'?')[0].toUpperCase()}</div>
+            <div style="text-align:center">
+                <div class="podium-name">${e.user_name}</div>
+                <div class="podium-score">${e.total_score} pts</div>
+            </div>
+            <div class="podium-pillar">
+                <div class="podium-rank">${rank}</div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+loadLeaderboard();
+</script>
+{% endblock %}

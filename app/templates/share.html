@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Share Your Result — DebateAI{% endblock %}
+{% block content %}
+<div class="container-sm" style="padding-top:60px;padding-bottom:80px;text-align:center">
+    <h1 class="section-title" style="margin-bottom:8px">🏆 Share Your <span class="gradient-text">Result</span></h1>
+    <p style="color:var(--text-secondary);margin-bottom:40px">Show the world your debate performance!</p>
+
+    <!-- Share Card -->
+    <div id="shareCard" class="share-card">
+        <div class="share-brand">🎯 DebateAI</div>
+        <div class="share-topic" id="cardTopic">Loading...</div>
+        <div class="share-score-wrap">
+            <div class="share-score" id="cardScore">—</div>
+            <div class="share-score-label">out of 100</div>
+        </div>
+        <div class="share-meta">
+            <span class="badge badge-accent" id="cardDiff">—</span>
+            <span class="badge" id="cardWinner" style="background:rgba(16,185,129,0.15);color:var(--green);border:1px solid rgba(16,185,129,0.3)">—</span>
+            <span class="badge badge-cyan" id="cardTurns">—</span>
+        </div>
+        <div class="share-text" id="cardText"></div>
+        <div class="share-date" id="cardDate"></div>
+        <div class="share-footer">debatepartner.ai</div>
+    </div>
+
+    <div style="display:flex;gap:16px;justify-content:center;margin-top:32px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-lg" onclick="downloadCard()">⬇️ Download Card</button>
+        <button class="btn btn-ghost btn-lg" onclick="copyShareText()">📋 Copy Share Text</button>
+        <a href="/debate/topics" class="btn btn-ghost btn-lg">🔄 New Debate</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.share-card { background: linear-gradient(135deg, #0d1117, #1a1b2e); border: 1px solid rgba(108,99,255,0.4); border-radius: 24px; padding: 48px 40px; max-width: 440px; margin: 0 auto; box-shadow: 0 0 60px rgba(108,99,255,0.2); }
+.share-brand { font-family: var(--font-brand); font-size: 1.1rem; font-weight: 700; color: var(--accent-2); margin-bottom: 20px; }
+.share-topic { font-size: 1.1rem; font-weight: 700; line-height: 1.4; margin-bottom: 28px; color: var(--text-primary); }
+.share-score-wrap { margin-bottom: 20px; }
+.share-score { font-size: 5rem; font-weight: 900; font-family: var(--font-brand); background: linear-gradient(135deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; line-height: 1; }
+.share-score-label { font-size: 0.875rem; color: var(--text-muted); margin-top: 4px; }
+.share-meta { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 20px; }
+.share-text { font-size: 0.875rem; color: var(--text-secondary); line-height: 1.6; padding: 16px; background: rgba(108,99,255,0.08); border-radius: 12px; margin-bottom: 16px; }
+.share-date { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 20px; }
+.share-footer { font-size: 0.7rem; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 12px; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const debateId = {{ debate_id }};
+const token = localStorage.getItem('debate_token');
+
+async function loadCard() {
+    if (!token) { document.getElementById('cardTopic').textContent = 'Login to see your results'; return; }
+    try {
+        const res = await fetch(`/api/share/card/${debateId}`, { headers: { 'Authorization': `Bearer ${token}` } });
+        if (!res.ok) return;
+        const d = await res.json();
+        document.getElementById('cardTopic').textContent = '"' + d.topic + '"';
+        document.getElementById('cardScore').textContent = d.avg_score;
+        document.getElementById('cardDiff').textContent = d.difficulty;
+        document.getElementById('cardWinner').textContent = d.winner === 'user' ? '🏆 Won' : d.winner === 'draw' ? '🤝 Draw' : '🤖 Lost';
+        document.getElementById('cardTurns').textContent = d.total_turns + ' turns';
+        document.getElementById('cardText').textContent = d.share_text;
+        document.getElementById('cardDate').textContent = d.date;
+    } catch(e) { console.error(e); }
+}
+
+async function downloadCard() {
+    // Use html2canvas if available, otherwise show instructions
+    if (typeof html2canvas !== 'undefined') {
+        const canvas = await html2canvas(document.getElementById('shareCard'), { backgroundColor: '#060912', scale: 2 });
+        const link = document.createElement('a');
+        link.download = 'debate-result.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    } else {
+        alert('Screenshot your debate card and share it! (Right-click → Save As)');
+    }
+}
+
+function copyShareText() {
+    const text = document.getElementById('cardText').textContent + '\n\nJoin at debatepartner.ai 🎯';
+    navigator.clipboard.writeText(text).then(() => {
+        const btn = event.target;
+        btn.textContent = '✅ Copied!';
+        setTimeout(() => btn.textContent = '📋 Copy Share Text', 2000);
+    });
+}
+
+loadCard();
+</script>
+{% endblock %}

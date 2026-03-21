@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}Choose Your Topic — DebateAI{% endblock %}
+{% block content %}
+<div class="container-md" style="padding-top:48px;padding-bottom:80px">
+    <div class="page-header-inner animate-fade-up">
+        <div class="section-badge">🎯 Step 1 of 2</div>
+        <h1 class="section-title" style="margin-top:12px">Choose Your <span class="gradient-text">Debate Topic</span></h1>
+        <p class="section-subtitle">Select a predefined topic or enter your own. Then pick your stance and difficulty level.</p>
+    </div>
+
+    <!-- Category Tabs -->
+    <div class="category-tabs" id="categoryTabs">
+        <button class="cat-tab active" onclick="filterTopics('all', this)">🌐 All</button>
+        <button class="cat-tab" onclick="filterTopics('Technology', this)">💻 Technology</button>
+        <button class="cat-tab" onclick="filterTopics('Politics', this)">🏛️ Politics</button>
+        <button class="cat-tab" onclick="filterTopics('Ethics', this)">⚖️ Ethics</button>
+        <button class="cat-tab" onclick="filterTopics('Business', this)">💼 Business</button>
+        <button class="cat-tab" onclick="filterTopics('custom', this)">✍️ Custom</button>
+    </div>
+
+    <!-- Topics Grid -->
+    <div class="topics-grid" id="topicsGrid"></div>
+
+    <!-- Custom Input -->
+    <div id="customSection" class="custom-topic hidden">
+        <div class="form-group">
+            <label class="form-label">Enter Your Custom Debate Topic</label>
+            <input type="text" id="customTopic" class="form-input" placeholder="e.g. Space exploration is worth the investment..." maxlength="200">
+        </div>
+    </div>
+
+    <!-- Config Panel -->
+    <div class="config-panel" id="configPanel">
+        <div class="config-row">
+            <div class="config-block">
+                <h4>Your Stance</h4>
+                <div class="stance-btns">
+                    <button class="stance-btn active" id="stanceFor" onclick="setStance('For', this)">👍 Arguing For</button>
+                    <button class="stance-btn" id="stanceAgainst" onclick="setStance('Against', this)">👎 Arguing Against</button>
+                </div>
+            </div>
+            <div class="config-block">
+                <h4>Difficulty Level</h4>
+                <div class="diff-btns">
+                    <button class="diff-btn" onclick="setDiff('Beginner', this)">🟢 Beginner</button>
+                    <button class="diff-btn active" onclick="setDiff('Intermediate', this)">🟡 Intermediate</button>
+                    <button class="diff-btn" onclick="setDiff('Expert', this)">🔴 Expert</button>
+                </div>
+            </div>
+        </div>
+        <button class="btn btn-primary btn-lg w-full" id="startBtn" onclick="startDebate()" disabled>
+            <span id="startText">Select a Topic to Start</span>
+            <span id="startSpinner" class="spinner hidden"></span>
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.page-header-inner { text-align: center; margin-bottom: 40px; }
+.category-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+.cat-tab { padding: 8px 18px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; color: var(--text-secondary); font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: var(--transition); }
+.cat-tab:hover, .cat-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.topics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-bottom: 28px; }
+.topic-card {
+    background: var(--bg-card); border: 1.5px solid var(--border); border-radius: var(--radius-lg);
+    padding: 20px; cursor: pointer; transition: var(--transition); position: relative; overflow: hidden;
+}
+.topic-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.topic-card.selected { border-color: var(--accent); background: rgba(108,99,255,0.1); }
+.topic-card.selected::after { content: '✓'; position: absolute; top: 12px; right: 12px; width: 24px; height: 24px; background: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; color: #fff; }
+.topic-cat-badge { font-size: 0.7rem; font-weight: 600; color: var(--accent-2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+.topic-text { font-size: 0.9rem; font-weight: 600; line-height: 1.4; color: var(--text-primary); }
+.custom-topic { margin-bottom: 20px; }
+.config-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px; }
+.config-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+.config-block h4 { font-size: 0.875rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 12px; }
+.stance-btns, .diff-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.stance-btn, .diff-btn { padding: 8px 16px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; color: var(--text-secondary); font-size: 0.85rem; cursor: pointer; transition: var(--transition); }
+.stance-btn.active, .diff-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (max-width: 640px) { .config-row { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allTopics = {};
+let selectedTopic = null;
+let selectedCategory = 'Custom';
+let selectedStance = 'For';
+let selectedDiff = 'Intermediate';
+let activeFilter = 'all';
+
+async function loadTopics() {
+    try {
+        const res = await fetch('/api/debate/topics');
+        const data = await res.json();
+        allTopics = data.topics;
+        renderTopics(allTopics, 'all');
+    } catch(e) { console.error(e); }
+}
+
+function renderTopics(topics, filter) {
+    const grid = document.getElementById('topicsGrid');
+    grid.innerHTML = '';
+    const customSec = document.getElementById('customSection');
+
+    if (filter === 'custom') {
+        customSec.classList.remove('hidden');
+        document.getElementById('customTopic').addEventListener('input', function() {
+            selectedTopic = this.value.trim();
+            selectedCategory = 'Custom';
+            updateStartBtn();
+        });
+        return;
+    }
+    customSec.classList.add('hidden');
+
+    const toShow = filter === 'all' ? topics : { [filter]: topics[filter] };
+    Object.entries(toShow).forEach(([cat, list]) => {
+        list.forEach(t => {
+            const card = document.createElement('div');
+            card.className = 'topic-card';
+            card.innerHTML = `<div class="topic-cat-badge">${cat}</div><div class="topic-text">${t}</div>`;
+            card.onclick = () => selectTopic(t, cat, card);
+            grid.appendChild(card);
+        });
+    });
+}
+
+function filterTopics(cat, btn) {
+    activeFilter = cat;
+    document.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderTopics(allTopics, cat);
+    selectedTopic = null;
+    updateStartBtn();
+}
+
+function selectTopic(topic, cat, card) {
+    document.querySelectorAll('.topic-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+    selectedTopic = topic;
+    selectedCategory = cat;
+    updateStartBtn();
+}
+
+function setStance(stance, btn) {
+    selectedStance = stance;
+    document.querySelectorAll('.stance-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+function setDiff(diff, btn) {
+    selectedDiff = diff;
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+function updateStartBtn() {
+    const btn = document.getElementById('startBtn');
+    const txt = document.getElementById('startText');
+    if (selectedTopic) {
+        btn.disabled = false;
+        txt.textContent = '⚔️ Start Debate';
+    } else {
+        btn.disabled = true;
+        txt.textContent = 'Select a Topic to Start';
+    }
+}
+
+async function startDebate() {
+    const token = localStorage.getItem('debate_token');
+    if (!token) { window.location.href = '/login'; return; }
+
+    const btn = document.getElementById('startBtn');
+    const spin = document.getElementById('startSpinner');
+    const txt = document.getElementById('startText');
+    btn.disabled = true;
+    txt.textContent = 'Starting...';
+    spin.classList.remove('hidden');
+
+    try {
+        const res = await fetch('/api/debate/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({
+                topic: selectedTopic,
+                category: selectedCategory,
+                difficulty: selectedDiff,
+                user_stance: selectedStance,
+            })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            localStorage.setItem('current_debate', JSON.stringify(data.debate));
+            localStorage.setItem('ai_opening', data.ai_opening);
+            window.location.href = '/debate/arena';
+        } else {
+            alert(data.error || 'Failed to start debate');
+            btn.disabled = false;
+        }
+    } catch(e) {
+        alert('Network error');
+        btn.disabled = false;
+    } finally {
+        spin.classList.add('hidden');
+        txt.textContent = '⚔️ Start Debate';
+    }
+}
+
+loadTopics();
+</script>
+{% endblock %}

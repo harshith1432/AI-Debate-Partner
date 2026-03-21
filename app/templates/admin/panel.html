@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — DebateAI{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:40px;padding-bottom:80px">
+    <div class="page-header" style="border-left:3px solid var(--red);padding-left:20px;margin-bottom:32px">
+        <h1 style="font-family:var(--font-brand)">🛡️ Admin Panel</h1>
+        <p style="color:var(--text-secondary)">Manage users and monitor platform activity</p>
+    </div>
+
+    <!-- Analytics Cards -->
+    <div class="grid grid-4" style="margin-bottom:32px" id="analyticsGrid">
+        <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-label">Total Users</div><div class="stat-value" id="aUsers">—</div></div>
+        <div class="stat-card"><div class="stat-icon">⚔️</div><div class="stat-label">Total Debates</div><div class="stat-value" id="aDebates">—</div></div>
+        <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-label">Completed</div><div class="stat-value" id="aCompleted">—</div></div>
+        <div class="stat-card"><div class="stat-icon">📈</div><div class="stat-label">Avg Score</div><div class="stat-value" id="aAvgScore">—</div></div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+            <h3 style="font-family:var(--font-brand)">👥 User Management</h3>
+            <input type="text" id="userSearch" class="form-input" placeholder="Search users..." style="width:240px" oninput="filterUsers()">
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>User</th><th>Email</th><th>Role</th><th>Debates</th><th>Score</th><th>Joined</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="usersBody">
+                    <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted)">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const token = localStorage.getItem('debate_token');
+const user = (() => { try { return JSON.parse(localStorage.getItem('debate_user')); } catch(e) { return null; } })();
+if (!token || user?.role !== 'admin') { window.location.href = '/'; }
+
+let allUsers = [];
+
+async function loadAdmin() {
+    const headers = { 'Authorization': `Bearer ${token}` };
+    const [analyticsRes, usersRes] = await Promise.all([
+        fetch('/api/admin/analytics', { headers }),
+        fetch('/api/admin/users', { headers })
+    ]);
+    if (analyticsRes.status === 403 || usersRes.status === 403) { window.location.href = '/'; return; }
+
+    const analytics = await analyticsRes.json();
+    document.getElementById('aUsers').textContent = analytics.total_users || 0;
+    document.getElementById('aDebates').textContent = analytics.total_debates || 0;
+    document.getElementById('aCompleted').textContent = analytics.completed_debates || 0;
+    document.getElementById('aAvgScore').textContent = analytics.avg_platform_score || '—';
+
+    const usersData = await usersRes.json();
+    allUsers = usersData.users || [];
+    renderUsers(allUsers);
+}
+
+function renderUsers(users) {
+    const tbody = document.getElementById('usersBody');
+    if (!users.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:40px">No users found</td></tr>'; return; }
+    tbody.innerHTML = users.map(u => `
+        <tr>
+            <td><div style="display:flex;align-items:center;gap:10px"><div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700">${(u.name||'?')[0].toUpperCase()}</div><strong>${u.name||'—'}</strong></div></td>
+            <td style="color:var(--text-muted);font-size:0.85rem">${u.email}</td>
+            <td><span class="badge ${u.role==='admin'?'badge-accent':u.role==='banned'?'badge-red':'badge-green'}">${u.role}</span></td>
+            <td>${u.total_debates||0}</td>
+            <td>${u.total_score||0}</td>
+            <td style="color:var(--text-muted);font-size:0.8rem">${new Date(u.created_at).toLocaleDateString()}</td>
+            <td>
+                ${u.role !== 'admin' ? `
+                <div style="display:flex;gap:6px">
+                    <button class="btn btn-sm" style="background:rgba(245,158,11,0.15);color:var(--orange);border:1px solid rgba(245,158,11,0.3)" onclick="banUser(${u.id},'${u.name}')">Ban</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id},'${u.name}')">Delete</button>
+                </div>` : '<span style="color:var(--text-muted)">Protected</span>'}
+            </td>
+        </tr>`).join('');
+}
+
+function filterUsers() {
+    const q = document.getElementById('userSearch').value.toLowerCase();
+    renderUsers(allUsers.filter(u => u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q)));
+}
+
+async function deleteUser(id, name) {
+    if (!confirm(`Delete user "${name}"? This cannot be undone.`)) return;
+    const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+    if (res.ok) { allUsers = allUsers.filter(u => u.id !== id); renderUsers(allUsers); alert('User deleted.'); }
+    else { const d = await res.json(); alert(d.error || 'Delete failed'); }
+}
+
+async function banUser(id, name) {
+    if (!confirm(`Ban user "${name}"?`)) return;
+    const res = await fetch(`/api/admin/users/${id}/ban`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+    if (res.ok) { const u = allUsers.find(u => u.id === id); if (u) { u.role = 'banned'; renderUsers(allUsers); } }
+}
+
+loadAdmin();
+</script>
+{% endblock %}

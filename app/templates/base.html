@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AI Debate Partner{% endblock %}</title>
+    <meta name="description" content="{% block description %}Sharpen your mind. Debate AI on any topic and rise through the ranks.{% endblock %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js & html2canvas -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    {% block extra_css %}{% endblock %}
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='20' font-size='20'>🎯</text></svg>">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-brand">
+                <span class="brand-icon">🎯</span>
+                <span class="brand-text">DebateAI</span>
+            </a>
+            <div class="nav-links" id="navLinks">
+                <a href="/debate/topics" class="nav-link" id="navDebate">Start Debating</a>
+                <a href="/leaderboard" class="nav-link">Leaderboard</a>
+                <a href="/dashboard" class="nav-link" id="navDashboard">Dashboard</a>
+                <a href="/admin" class="nav-link" id="navAdmin" style="display:none">Admin</a>
+            </div>
+            <div class="nav-actions">
+                <!-- Guest View -->
+                <div id="guestActions">
+                    <a href="/login" class="btn btn-ghost">Login</a>
+                    <a href="/register" class="btn btn-primary">Sign Up</a>
+                </div>
+                <!-- User View (Hidden by default) -->
+                <div id="userActions" style="display:none">
+                    <div class="user-menu" id="userMenu">
+                        <div class="user-avatar" id="navAvatar">U</div>
+                        <span id="navUserName">My Profile</span>
+                        <i class="fas fa-chevron-down small"></i>
+                        <div class="user-dropdown" id="userDropdown">
+                            <a href="/dashboard" class="dropdown-item"><i class="fas fa-chart-line mr-2"></i> Dashboard</a>
+                            <a href="/profile" class="dropdown-item"><i class="fas fa-user-circle mr-2"></i> Profile</a>
+                            <div class="dropdown-divider"></div>
+                            <a href="#" class="dropdown-item text-danger" onclick="logout()"><i class="fas fa-sign-out-alt mr-2"></i> Logout</a>
+                        </div>
+                    </div>
+                </div>
+                <button class="burger" id="burger">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-brand">
+                <span>🎯 DebateAI</span>
+                <p>Master the art of communication with the world's most advanced AI debate partner.</p>
+            </div>
+            <div class="footer-links">
+                <a href="/">Home</a>
+                <a href="/leaderboard">Leaderboard</a>
+                <a href="/debate/topics">Debate</a>
+                <a href="/dashboard">Dashboard</a>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2024 AI Debate Partner. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Global Auth Logic
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/';
+        }
+
+        // Dropdown toggle
+        const userMenu = document.getElementById('userMenu');
+        const userDropdown = document.getElementById('userDropdown');
+        if (userMenu) {
+            userMenu.addEventListener('click', (e) => {
+                e.stopPropagation();
+                userDropdown.classList.toggle('active');
+            });
+            window.addEventListener('click', () => userDropdown.classList.remove('active'));
+        }
+
+        // Mobile Nav
+        const burger = document.getElementById('burger');
+        const navLinks = document.getElementById('navLinks');
+        if (burger) {
+            burger.addEventListener('click', () => navLinks.classList.toggle('active'));
+        }
+
+        // Basic Nav State
+        function updateNav() {
+            const token = localStorage.getItem('debate_token');
+            const user = (() => { try { return JSON.parse(localStorage.getItem('debate_user')); } catch(e) { return null; } })();
+            
+            if (token && user) {
+                const guestActions = document.getElementById('guestActions');
+                const userActions = document.getElementById('userActions');
+                if (guestActions) guestActions.style.display = 'none';
+                if (userActions) userActions.style.display = 'flex';
+                
+                const navUserName = document.getElementById('navUserName');
+                const navAvatar = document.getElementById('navAvatar');
+                if (navUserName) navUserName.textContent = user.name?.split(' ')[0] || 'User';
+                if (navAvatar) navAvatar.textContent = (user.name || 'U')[0].toUpperCase();
+                
+                const navAdmin = document.getElementById('navAdmin');
+                if (user.role === 'admin' && navAdmin) {
+                    navAdmin.style.display = 'inline-flex';
+                }
+            }
+        }
+        updateNav();
+        // Navbar scroll effect
+        window.addEventListener('scroll', () => {
+            const nav = document.getElementById('navbar');
+            if (nav) nav.classList.toggle('scrolled', window.scrollY > 20);
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

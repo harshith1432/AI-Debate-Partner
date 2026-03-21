@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Debate Arena - AI Debate Partner{% endblock %}
+
+{% block content %}
+<div class="arena-container">
+    <!-- Sidebar: Stats & Rounds -->
+    <aside class="arena-sidebar">
+        <div class="glass-card sidebar-card">
+            <h3 id="topicTitle">Loading Topic...</h3>
+            <p id="topicCategory" class="text-muted small">Category</p>
+            <div class="sidebar-meta">
+                <span id="diffBadge" class="badge badge-orange">Intermediate</span>
+                <span id="stanceBadge" class="badge badge-cyan">You: For</span>
+            </div>
+        </div>
+
+        <!-- Real-time Scoring -->
+        <div class="glass-card sidebar-card">
+            <h4>Live Performance</h4>
+            <div id="totalScoreDisplay" class="score-ring-wrap" style="display:none;">
+                <svg class="score-ring" width="100" height="100">
+                    <circle class="ring-bg" cx="50" cy="50" r="42"></circle>
+                    <circle id="scoreCircle" class="ring-fill" cx="50" cy="50" r="42"></circle>
+                </svg>
+                <div class="ring-text">
+                    <span id="ringText">0</span>
+                    <small>/100</small>
+                </div>
+            </div>
+            
+            <div id="scoreBars" class="score-bars">
+                <!-- Bars added by JS -->
+                <p class="text-muted small">Start debating to see your score!</p>
+            </div>
+        </div>
+
+        <div class="arena-actions">
+            <button id="endBtn" class="btn btn-red btn-full" onclick="endDebate()">
+                <i class="fas fa-flag-checkered"></i> End Debate
+            </button>
+            <button class="btn btn-secondary btn-full" onclick="location.reload()">
+                <i class="fas fa-redo"></i> Reset Arena
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="arena-main">
+        <div class="arena-header">
+            <div class="timer-wrap">
+                <i class="fas fa-clock"></i>
+                <span id="timer">00:00</span>
+            </div>
+            <div id="voiceStatus" class="voice-status hidden">
+                <div class="pulse-ring"></div>
+                <span>Listening...</span>
+            </div>
+            <div id="streakBadge" class="streak-mini" style="display:none;">
+                🔥 <span id="streakNum">0</span> Day Streak
+            </div>
+        </div>
+
+        <div id="chatWindow" class="chat-window">
+            <div id="chatStartMsg" class="chat-placeholder">
+                <div class="ai-av large">🤖</div>
+                <h3>The AI is preparing its opening...</h3>
+                <p>Get ready to defend your position!</p>
+            </div>
+        </div>
+
+        <!-- Fallacy Alert Overlay -->
+        <div id="fallacyAlert" class="fallacy-toast hidden">
+            <div class="fallacy-icon">⚠️</div>
+            <div class="fallacy-body">
+                <h5>Logical Fallacy Detected!</h5>
+                <div id="fallacyList"></div>
+            </div>
+            <button class="close-toast" onclick="this.parentElement.classList.add('hidden')">&times;</button>
+        </div>
+
+        <div class="chat-input-area">
+            <div class="input-wrapper">
+                <textarea 
+                    id="userInput" 
+                    placeholder="Type your argument here... (Press Enter to send)"
+                    onkeydown="handleKey(event)"
+                ></textarea>
+                <div class="input-actions">
+                    <button id="voiceBtn" class="btn-icon" title="Toggle Voice Input">
+                        <i class="fas fa-microphone"></i>
+                    </button>
+                    <button id="sendBtn" class="btn btn-primary" onclick="sendMessage()">
+                        <span id="sendText">Send</span>
+                        <div id="sendSpinner" class="spinner-mini hidden"></div>
+                        <i class="fas fa-paper-plane ml-2"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="input-hint">Tip: Use data and logic for higher scores. Avoid generic claims!</p>
+        </div>
+    </main>
+</div>
+
+<!-- Improvement Modal -->
+<div id="improveModal" class="modal-overlay">
+    <div class="glass-card modal-content animate-pop">
+        <div class="modal-header">
+            <h3><i class="fas fa-lightbulb text-orange"></i> Debate Coach Tips</h3>
+            <button class="close-modal" onclick="closeModal('improveModal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="improve-section">
+                <label>Stronger Version of Your Argument:</label>
+                <div id="rewrittenBox" class="code-box"></div>
+                <button class="btn btn-sm btn-cyan mt-2" onclick="useImproved()">
+                    <i class="fas fa-copy"></i> Copy to Input
+                </button>
+            </div>
+            <div class="improve-section">
+                <label>Key Tips for Improvement:</label>
+                <ul id="tipsList" class="tips-list"></ul>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-primary" onclick="closeModal('improveModal')">Got it!</button>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Modal -->
+<div id="summaryModal" class="modal-overlay">
+    <div class="glass-card modal-content modal-lg animate-pop">
+        <div id="winnerBanner" class="summary-header">
+            <div id="winnerIcon" class="winner-icon">🏆</div>
+            <h2 id="winnerText">You Won!</h2>
+            <p id="winnerScore">Score: 85/100</p>
+        </div>
+
+        <div class="summary-tabs">
+            <button class="summary-tab active" onclick="showTab('tabOverview', this)">Overview</button>
+            <button class="summary-tab" onclick="showTab('tabAnalysis', this)">Analysis</button>
+            <button class="summary-tab" onclick="showTab('tabGrowth', this)">Growth Plan</button>
+        </div>
+
+        <div class="modal-body summary-body">
+            <!-- Overview Tab -->
+            <div id="tabOverview" class="summary-content">
+                <div class="summary-grid">
+                    <div class="summary-card">
+                        <h5><i class="fas fa-user"></i> Your Performance</h5>
+                        <p id="userSummary"></p>
+                    </div>
+                    <div class="summary-card">
+                        <h5><i class="fas fa-robot"></i> AI Counter-Position</h5>
+                        <p id="aiSummary"></p>
+                    </div>
+                </div>
+                <div class="overall-feedback mt-4">
+                    <h4 style="margin-bottom:12px;">Overall Feedback</h4>
+                    <p id="overallFeedback"></p>
+                </div>
+            </div>
+
+            <!-- Analysis Tab -->
+            <div id="tabAnalysis" class="summary-content hidden">
+                <div class="summary-grid">
+                    <div class="summary-card border-green">
+                        <h5 class="text-green"><i class="fas fa-check-circle"></i> Key Strengths</h5>
+                        <ul id="strengthsList" class="check-list"></ul>
+                    </div>
+                    <div class="summary-card border-red">
+                        <h5 class="text-red"><i class="fas fa-exclamation-circle"></i> Areas for Improvement</h5>
+                        <ul id="weaknessesList" class="cross-list"></ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Growth Plan Tab -->
+            <div id="tabGrowth" class="summary-content hidden">
+                <h4>3-Step Improvement Plan</h4>
+                <div id="planList" class="plan-steps">
+                    <!-- Steps added by JS -->
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button class="btn btn-cyan" onclick="copySummaryText()">
+                <i class="fas fa-copy"></i> Copy Summary
+            </button>
+            <button class="btn btn-secondary" onclick="shareResult()">
+                <i class="fas fa-share-alt"></i> Share Result
+            </button>
+            <button class="btn btn-primary" onclick="goToDashboard()">
+                Done
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/voice.js') }}"></script>
+<script src="{{ url_for('static', filename='js/debate.js') }}"></script>
+<script>
+    function useImproved() {
+        const text = document.getElementById('rewrittenBox')?.textContent;
+        if (text) {
+            document.getElementById('userInput').value = text;
+            closeModal('improveModal');
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — DebateAI{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:40px;padding-bottom:80px">
+    <div class="page-header" style="margin-bottom:32px;border-left:3px solid var(--accent);padding-left:20px;border-bottom:none;padding:0 0 0 20px">
+        <h1>Welcome back, <span class="gradient-text" id="dashName">Debater</span> 👋</h1>
+        <p style="color:var(--text-secondary);margin-top:6px">Here's your performance overview</p>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-4" style="margin-bottom:32px" id="statsGrid">
+        <div class="stat-card"><div class="stat-icon">⚔️</div><div class="stat-label">Total Debates</div><div class="stat-value" id="statDebates">—</div></div>
+        <div class="stat-card"><div class="stat-icon">🏆</div><div class="stat-label">Avg Score</div><div class="stat-value" id="statScore">—</div></div>
+        <div class="stat-card"><div class="stat-icon">🔥</div><div class="stat-label">Current Streak</div><div class="stat-value" id="statStreak">—</div><div class="stat-sub" id="streakLabel"></div></div>
+        <div class="stat-card"><div class="stat-icon">📍</div><div class="stat-label">Global Rank</div><div class="stat-value" id="statRank">—</div></div>
+    </div>
+
+    <!-- Win Stats -->
+    <div class="grid grid-3" style="margin-bottom:32px">
+        <div class="card" style="text-align:center"><div style="font-size:2rem;margin-bottom:8px">✅</div><div class="stat-label">Wins</div><div class="stat-value text-green" id="statWins">0</div></div>
+        <div class="card" style="text-align:center"><div style="font-size:2rem;margin-bottom:8px">❌</div><div class="stat-label">Losses</div><div class="stat-value text-red" id="statLosses">0</div></div>
+        <div class="card" style="text-align:center"><div style="font-size:2rem;margin-bottom:8px">🤝</div><div class="stat-label">Draws</div><div class="stat-value" id="statDraws">0</div></div>
+    </div>
+
+    <!-- Chart + History -->
+    <div class="grid grid-2" style="gap:24px">
+        <div class="card">
+            <h3 style="font-family:var(--font-brand);margin-bottom:20px">📈 Score Progress</h3>
+            <canvas id="scoreChart" height="200"></canvas>
+        </div>
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+                <h3 style="font-family:var(--font-brand)">📚 Recent Debates</h3>
+                <a href="/debate/topics" class="btn btn-primary btn-sm">+ New Debate</a>
+            </div>
+            <div id="historyList" style="display:flex;flex-direction:column;gap:10px">
+                <div style="color:var(--text-muted);font-size:0.875rem;text-align:center;padding:30px">Loading history...</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

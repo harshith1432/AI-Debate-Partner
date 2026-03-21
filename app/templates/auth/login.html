@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Login — DebateAI{% endblock %}
+{% block content %}
+<div class="auth-page">
+    <div class="auth-card animate-fade-up">
+        <div class="auth-header">
+            <a href="/" class="nav-brand" style="justify-content:center;margin-bottom:24px">
+                <span class="brand-icon">🎯</span>
+                <span class="brand-text">DebateAI</span>
+            </a>
+            <h1>Welcome Back</h1>
+            <p>Login to continue your debate journey</p>
+        </div>
+        <div id="errorMsg" class="auth-error hidden"></div>
+        <form id="loginForm" autocomplete="on">
+            <div class="form-group">
+                <label class="form-label">Email Address</label>
+                <input type="email" id="email" class="form-input" placeholder="you@example.com" required autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <div class="input-wrap">
+                    <input type="password" id="password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+                    <button type="button" class="toggle-pw" onclick="togglePw()">👁️</button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary w-full btn-lg" id="loginBtn">
+                <span id="loginText">Login</span>
+                <span id="loginSpinner" class="spinner hidden"></span>
+            </button>
+        </form>
+        <div class="auth-footer">
+            <p>Don't have an account? <a href="/register" class="text-accent">Register free</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.auth-page { min-height: calc(100vh - var(--nav-height)); display: flex; align-items: center; justify-content: center; padding: 40px 20px; background: radial-gradient(ellipse 60% 60% at 50% 0%, rgba(108,99,255,0.12), transparent); }
+.auth-card { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-xl); padding: 48px 40px; width: 100%; max-width: 440px; }
+.auth-header { text-align: center; margin-bottom: 32px; }
+.auth-header h1 { font-family: var(--font-brand); font-size: 1.8rem; font-weight: 700; margin-bottom: 8px; }
+.auth-header p { color: var(--text-secondary); font-size: 0.925rem; }
+.auth-error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 10px; padding: 12px 16px; color: var(--red); font-size: 0.875rem; margin-bottom: 20px; }
+.auth-footer { text-align: center; margin-top: 24px; color: var(--text-muted); font-size: 0.875rem; }
+.input-wrap { position: relative; }
+.toggle-pw { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 1rem; }
+@media (max-width: 480px) { .auth-card { padding: 32px 24px; } }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function togglePw() {
+    const pw = document.getElementById('password');
+    pw.type = pw.type === 'password' ? 'text' : 'password';
+}
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('loginBtn');
+    const txt = document.getElementById('loginText');
+    const spin = document.getElementById('loginSpinner');
+    const err = document.getElementById('errorMsg');
+
+    txt.textContent = 'Signing in...';
+    spin.classList.remove('hidden');
+    btn.disabled = true;
+    err.classList.add('hidden');
+
+    try {
+        const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: document.getElementById('email').value.trim(),
+                password: document.getElementById('password').value,
+            })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            localStorage.setItem('debate_token', data.token);
+            localStorage.setItem('debate_user', JSON.stringify(data.user));
+            window.location.href = '/dashboard';
+        } else {
+            err.textContent = data.error || 'Login failed';
+            err.classList.remove('hidden');
+        }
+    } catch (e) {
+        err.textContent = 'Network error. Please try again.';
+        err.classList.remove('hidden');
+    } finally {
+        txt.textContent = 'Login';
+        spin.classList.add('hidden');
+        btn.disabled = false;
+    }
+});
+</script>
+{% endblock %}
