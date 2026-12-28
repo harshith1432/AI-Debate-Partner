@@ -1,5 +1,7 @@
 # 🎙️ AI Debate Partner
 
+[![CI](https://github.com/harshith1432/AI-Debate-Partner/actions/workflows/ci.yml/badge.svg)](https://github.com/harshith1432/AI-Debate-Partner/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) ![Python](https://img.shields.io/badge/python-3.12-blue.svg)
+
 Elevate your rhetoric and sharpen your logic with **AI Debate Partner** — an advanced web platform designed for formal debate practice against state-of-the-art AI models.
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
